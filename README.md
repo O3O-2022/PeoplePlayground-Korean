@@ -12,7 +12,7 @@ People Playground를 자연스러운 한국어로 플레이할 수 있게 해 �
 - **한글 폰트**: 윈도우 기본 폰트인 맑은 고딕을 자동으로 불러와 한글을 표시합니다 (폰트 파일을 따로 받을 필요 없음)
 - **게임 파일을 고치지 않음**: 원본 게임 파일은 그대로 두고, 실행 중에 화면 글자만 바꿉니다. 지우면 바로 원래대로 돌아갑니다
 
-> 게임 버전 **1.28.41** 기준입니다. Windows 전용입니다.
+> 게임 버전 **1.28.81** 기준입니다. Windows 전용입니다.
 
 ---
 
@@ -171,6 +171,11 @@ dotnet build plugin -c Release -p:GameDir="C:\Program Files (x86)\Steam\steamapp
 
 ## 변경 내역
 
+- **v0.5** (게임 1.28.81 대응)
+  - 새 아이템 버저, 방염 주사기, 개틀링 포탑, 금속 반원, 소나무, 신호 표시등, 속도계와 구형 자동차·추진기를 번역했습니다.
+  - 새 운전 기능을 번역했습니다: 화면 오른쪽 위의 운전 조작 안내, 운전 조작키, 우클릭 메뉴의 "운전하기".
+  - 새 설정 "속도 단위"와 "툴팁 지연 시간", 버저 소리 고르기, 신호 표시등 모드·속도·위상, 활성화 연결 도구, 장치의 오디오 경고, 정보 화면을 번역했습니다.
+  - 게임 안에서 모든 아이템의 우클릭 메뉴 4,766개를 다시 전수 조사해 모두 한국어로 나오는 것을 확인했습니다.
 - **v0.4** (게임 1.28 대응)
   - 새 아이템 레일건, 빔 리피터, 음극 조명과 바뀐 온도계 설명을 번역했습니다.
   - 새 설정 "선택 방식"(질량/면적/깊이), 새 조작키(물체 뒤집기, 전선 투명화 전환), 부술 수 있는 스프링 도구를 번역했습니다.
@@ -199,6 +204,6 @@ dotnet build plugin -c Release -p:GameDir="C:\Program Files (x86)\Steam\steamapp
 
 ### English
 
-Unofficial Korean translation patch for **People Playground** (game version 1.28.41, Windows).
+Unofficial Korean translation patch for **People Playground** (game version 1.28.81, Windows).
 It is built on BepInEx 5 and XUnity.AutoTranslator and includes about 1,500 hand-translated strings. It also includes a small plugin that registers Malgun Gothic as a TextMeshPro fallback font and replaces English text baked into a few textures (title logo, signs, icons) with Korean.
 To install, extract the release zip into the game folder, next to `People Playground.exe`. To uninstall, delete `winhttp.dll`, `doorstop_config.ini`, `.doorstop_version` and the `BepInEx` folder.

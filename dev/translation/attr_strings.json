@@ -414,5 +414,21 @@
 "Selection mode",
 "Determines what method is used to get which object is selected. Mass picks the object with the smallest mass. Area picks the object with the smallest overall area. Depth picks the object with the highest sorting order. Basically, picks the first object you see, usually."
 ]
+},
+{
+"attr": "SettingAttribute",
+"where": "Preferences.TooltipDelaySeconds",
+"args": [
+"Tooltip delay",
+"Amount of time the cursor has to hover over something before a tooltip is shown"
+]
+},
+{
+"attr": "SettingAttribute",
+"where": "Preferences.SpeedUnit",
+"args": [
+"Speed unit",
+"Determines the speed unit used throughout the game. Meters per second by default."
+]
 }
 ]

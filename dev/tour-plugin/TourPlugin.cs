@@ -19,6 +19,7 @@ namespace PPGKoreanTour
     /// 트리거: BepInEx\ppgk_tour.flag
     /// </summary>
     [BepInPlugin("kr.ppg.koreantour", "PPG Korean Tour (dev)", "0.1.0")]
+    [DefaultExecutionOrder(10000)]
     public class TourPlugin : BaseUnityPlugin
     {
         private static ManualLogSource Log;
@@ -33,6 +34,10 @@ namespace PPGKoreanTour
             _root = Paths.BepInExRootPath;
             _outDir = Path.Combine(_root, "tour");
             _log = Path.Combine(_root, "ppgk_tour_log.txt");
+            Type di = GameTypeOrNull("InputSystem");
+            if (di != null)
+                new HarmonyLib.Harmony("kr.ppg.koreantour").Patch(di.GetMethod("Held", new[] { typeof(string) }),
+                    postfix: new HarmonyLib.HarmonyMethod(typeof(TourPlugin).GetMethod("HeldPostfix", BindingFlags.Static | BindingFlags.NonPublic)));
         }
 
         private void Update()
@@ -61,6 +66,11 @@ namespace PPGKoreanTour
             {
                 string line = raw.Trim();
                 if (line.Length == 0 || line.StartsWith("#")) continue;
+                if (line.StartsWith("frames "))
+                {
+                    for (int n = int.Parse(line.Substring(7)); n > 0; n--) yield return null;
+                    continue;
+                }
                 if (line == "sweep")
                 {
                     yield return StartCoroutine(Sweep());
@@ -131,6 +141,35 @@ namespace PPGKoreanTour
                     return 1f;
                 }
                 case "select": Select(arg); return 0.2f;
+                case "drive": Drive(arg); return 0.2f;
+                case "hold": Held.Add(arg); return 0f;
+                case "release": Held.Remove(arg); return 0f;
+                case "kill": foreach (Transform t in FindObjectsOfType<Transform>().Where(t => t.parent == null && t.name == arg).ToList()) Destroy(t.gameObject); return 0.1f;
+                case "follow": _follow = arg.Length == 0 ? null : FindObjectsOfType<Transform>().Last(t => t.parent == null && t.name == arg); return 0f;
+                case "tip":
+                    _tip = arg.Length == 0 ? null : Find(arg, false).GetComponentInParent(GameType("HasTooltipBehaviour"));
+                    ((Behaviour)GameType("TooltipBehaviour").GetField("Instance").GetValue(null)).enabled = _tip == null; // 실제 마우스의 툴팁이 끼어들지 않게
+                    return 0f;
+                case "setf": // setf <타입> <필드> <값>: 장면 안의 그 타입 전체에 값을 넣는다
+                {
+                    var q = arg.Split(' ');
+                    foreach (UnityEngine.Object o in FindObjectsOfType(GameType(q[0])))
+                    {
+                        FieldInfo fi = o.GetType().GetField(q[1], BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                        fi.SetValue(o, fi.FieldType.IsEnum ? Enum.Parse(fi.FieldType, q[2]) : Parse(q[2], fi.FieldType));
+                    }
+                    return 0f;
+                }
+                case "filter":
+                {
+                    var f = FindObjectsOfType<TMP_InputField>().First(x => PathOf(x.transform).Contains("Filter"));
+                    f.text = arg; f.onValueChanged.Invoke(arg); f.onSubmit.Invoke(arg); f.onEndEdit.Invoke(arg);
+                    return 0.3f;
+                }
+                case "fixcam": _fix = arg.Length == 0 ? null : arg.Split(' ').Select(v => float.Parse(v, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); return 0f;
+                case "mute": AudioListener.volume = arg == "off" ? 1f : 0f; return 0f;
+                case "recstart": StartCoroutine(Record(arg)); return 0f;
+                case "recstop": _recording = false; return 0.2f;
                 case "selectnone": Call("SelectionController", "ClearSelection", ""); return 0.1f;
                 case "context": Context(arg); return 0.3f;
                 case "camera": CameraTo(arg); return 0.3f;
@@ -140,6 +179,78 @@ namespace PPGKoreanTour
                 case "texts": DumpTexts(arg); return 0f;
                 default: throw new Exception("unknown command " + cmd);
             }
+        }
+
+        // ── 영상 녹화: 30fps 고정 시간으로 화면을 프레임별 JPG로 저장한다 (recstart <이름> … frames <n> … recstop) ──
+        private bool _recording;
+        private Transform _follow;
+        private static readonly HashSet<string> Held = new HashSet<string>();
+
+        private IEnumerator Record(string name)
+        {
+            string dir = Path.Combine(_outDir, name);
+            Directory.CreateDirectory(dir);
+            _recording = true;
+            Time.captureFramerate = 30;
+            for (int i = 0; _recording; i++)
+            {
+                yield return new WaitForEndOfFrame();
+                Texture2D t = ScreenCapture.CaptureScreenshotAsTexture();
+                File.WriteAllBytes(Path.Combine(dir, i.ToString("0000") + ".jpg"), t.EncodeToJPG(94));
+                Destroy(t);
+            }
+            Time.captureFramerate = 0;
+        }
+
+        // tip <글자>: 실제 마우스를 움직이지 않고, 그 버튼의 툴팁을 버튼 오른쪽에 띄운다 (1.28.81부터 툴팁은 실제 마우스 위치가 필요하다)
+        private Component _tip;
+
+        private void ShowTip()
+        {
+            if (_tip == null) return;
+            Type tt = GameType("TooltipBehaviour"), ht = GameType("HasTooltipBehaviour");
+            object inst = tt.GetField("Instance").GetValue(null);
+            var box = (RectTransform)tt.GetField("Container").GetValue(inst);
+            var text = (TMP_Text)tt.GetField("TextMesh").GetValue(inst);
+            string raw = (string)ht.GetField("Text").GetValue(_tip);
+            if ((bool)ht.GetField("EnsurePunctuation").GetValue(_tip))
+                raw = (string)ht.GetMethod("AppendPunctuation", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(_tip, new object[] { raw });
+            if (_tipRaw != raw || _tipOwner != _tip) { text.text = raw; _tipRaw = raw; _tipOwner = _tip; }
+            var c = new Vector3[4];
+            ((RectTransform)_tip.transform).GetWorldCorners(c);
+            box.pivot = new Vector2(0f, 1f);
+            box.position = new Vector3(c[2].x + 24f, c[2].y - 12f, 0f);
+        }
+
+        private string _tipRaw;
+        private Component _tipOwner;
+
+        // fixcam <x> <y> <크기>: 게임의 카메라 조작을 무시하고 고정. follow <이름>이 있으면 x만 물체를 따라간다 (x는 간격)
+        private float[] _fix;
+
+        private void LateUpdate()
+        {
+            ShowTip();
+            if (_fix == null) return;
+            float x = _fix[0];
+            if (_follow != null) x += _follow.GetComponentInChildren(GameType("PhysicalBehaviour")).transform.position.x;
+            Camera cam = Camera.main;
+            cam.transform.position = new Vector3(x, _fix[1], cam.transform.position.z);
+            cam.orthographicSize = _fix[2];
+        }
+
+        // drive <오브젝트 이름>: 운전 시작, hold/release <조작키 id>: 운전 키를 누른 상태로 만든다 (예: driveRight)
+        private static void Drive(string name)
+        {
+            Type dt = GameType("DrivableBehaviour"), gt = GameType("Global");
+            object mgr = gt.GetField("DrivableManager") != null ? gt.GetField("DrivableManager").GetValue(Instance(gt)) : gt.GetProperty("DrivableManager").GetValue(Instance(gt), null);
+            Component d = FindObjectsOfType(dt).Cast<Component>().Last(c => c.transform.root.name == name);
+            mgr.GetType().GetMethod("StartDriving").Invoke(mgr, new object[] { d });
+        }
+
+        private static void HeldPostfix(string __0, ref bool __result)
+        {
+            if (Held.Count > 0 && Held.Contains(__0)) __result = true;
         }
 
         // ── XUnity 번역 켜기/끄기 (ALT+T와 같은 동작) ──
@@ -237,6 +348,11 @@ namespace PPGKoreanTour
                 .Select(a => a.GetType(name)).First(x => x != null);
         }
 
+        private static Type GameTypeOrNull(string name)
+        {
+            try { return Assembly.Load("Assembly-CSharp").GetType(name); } catch { return null; }
+        }
+
         private static object Instance(Type t)
         {
             foreach (string n in new[] { "Main", "main", "Instance" })
@@ -302,7 +418,7 @@ namespace PPGKoreanTour
         private static void Select(string arg)
         {
             // select <오브젝트 이름> [자식 이름]  — 이름이 같은 가장 최근 생성물
-            var p = arg.Split(new[] { ' ' }, 2);
+            var p = FindObjectsOfType<Transform>().Any(t => t.parent == null && t.name == arg) ? new[] { arg } : arg.Split(new[] { ' ' }, 2);
             GameObject root = FindObjectsOfType<Transform>().Where(t => t.parent == null && t.name == p[0]).Select(t => t.gameObject).LastOrDefault();
             if (root == null) throw new Exception("no object " + p[0]);
             GameObject target = root;

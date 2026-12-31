@@ -84,6 +84,13 @@ python dev/release/build_release.py --version 0.3 --game "<게임 폴더>"
 | `shot <이름>` | 게임 화면 캡처 |
 | `sweep` | 모든 툴팁과 우클릭 메뉴 전수 조사 → `sweep.tsv` |
 | `unpause` | 시간 정지 풀기 |
+| `drive <이름>`, `hold`/`release <조작키>` | 운전 시작, 조작키 누르기/떼기 (예: `hold driveRight`) |
+| `fixcam <x> <y> <크기>`, `follow <이름>` | 카메라 고정, 물체 따라가기 (인수 없이 쓰면 해제) |
+| `tip <글자>` | 실제 마우스 없이 버튼 툴팁 띄우기 |
+| `filter <글자>` | 아이템 검색 |
+| `setf <타입> <필드> <값>` | 게임 필드 값 바꾸기 |
+| `recstart <이름>` … `frames <n>` … `recstop` | 30fps 프레임 녹화 (`tour/<이름>/0000.jpg`) |
+| `mute` | 소리 끄기 |
 | `reload` | 번역 다시 불러오기 |
 | `call <타입> <메서드> [인수]` | 게임 메서드 호출 |
 
@@ -99,6 +106,9 @@ python dev/release/build_release.py --version 0.3 --game "<게임 폴더>"
   - 값에 이스케이프 안 된 `=`가 있으면 그 줄 전체가 무시된다.
   - 정규식 줄의 값은 반드시 `"..."`로 감싼다.
 - **분할 정규식(sr:)**: 나중에 정의된 것이 먼저 검사된다. 그래서 범용 줄 분할은 `90_manual.txt` 맨 위에, 구체적인 규칙은 아래에 둔다. 분할된 조각은 사전에서 먼저 찾는다(정규식은 재귀로 적용).
+- **줄 분할 재귀 한도**: XUnity는 분할 정규식을 몇 단계까지만 재귀한다. 줄이 많은 글자(운전 조작 안내 등)는 줄 수별 규칙으로 한 번에 처리한다.
+- **sweep의 menudesc**: 1.28.81부터 툴팁이 실제 마우스 위치를 확인하는 `TooltipBehaviour`로 바뀌어, `sweep.tsv`의 설명 칸에는 영어 원문이 기록된다. 원문이 사전에 있는지 대조해서 확인한다.
+- **맵 입장**: 맵을 고르지 않고 Play를 누르면 검은 빈 방이 열린다. 맵 이름을 먼저 `click`한다.
 - **Windows 줄바꿈**: 게임의 `AppendLine`과 `Environment.NewLine`은 `\r\n`이므로 정규식에서는 `\r?\n`을 쓴다.
 - **Bash 히어독 역슬래시**: 역슬래시가 줄어들 수 있다. 정규식이나 C# 파일은 파일 쓰기 도구로 직접 작성한다.
 - **폰트**: TMP 3.0은 OS 폰트를 직접 못 읽는다. 플러그인이 `FontEngine.LoadFontFace(Font)`를 가로채 malgun.ttf 바이트를 넘긴다. 한글 줄바꿈은 `TMP_Settings.useModernHangulLineBreakingRules = true`로 단어 단위로 한다.
